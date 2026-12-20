@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-page: #f7f7f5;
+  --color-panel: #ffffff;
+  --color-line: #e7e5e1;
+  --color-line-soft: #efede9;
+  --color-ink: #1c1b19;
+  --color-ink-2: #6b6862;
+  --color-ink-3: #8a867f;
+  --color-brass: #d9a441;
+  --color-brass-dark: #b8862e;
+  --color-hover: #f3f1ec;
+  --color-selected: #f3eee3;
+}
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--color-page); color: var(--color-ink); font-family: var(--font-sans); font-size: 13px; -webkit-font-smoothing: antialiased; }
+button { cursor: pointer; }
+.tabular { font-variant-numeric: tabular-nums; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+.sweep { animation: sweep 1.6s ease-in-out infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .sweep, .rise { animation: none; } }
