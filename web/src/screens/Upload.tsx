@@ -342,42 +342,61 @@ function RecentRow({
   );
 }
 
+const EXAMPLES = [
+  {
+    name: "residence",
+    title: "Harbour Residence",
+    blurb: "Level 03 is fully laid out with apartments, rooms and furniture.",
+  },
+  {
+    name: "terraces",
+    title: "Terraced Tower",
+    blurb:
+      "Stacked cone balconies and roof gardens, modelled from a rendering (dimensions estimated).",
+  },
+] as const;
+
 function ExampleLink() {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const open = async () => {
-    setBusy(true);
+  const open = async (name: (typeof EXAMPLES)[number]["name"]) => {
+    setBusy(name);
     setErr(null);
     try {
-      const r = await api.sample();
+      const r = await api.sample(name);
       go(`/run/${r.run_id}`);
     } catch (e) {
       setErr((e as Error).message);
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
-    <div className="flex items-center gap-3 p-4 rounded-xl border border-line bg-white">
-      <div className="flex-1">
-        <div className="font-medium">No files at hand?</div>
-        <div className="text-ink-2 text-[12.5px]">
-          Open an example tower. Level 03 is fully laid out with apartments,
-          rooms and furniture.
+    <div className="p-4 rounded-xl border border-line bg-white">
+      <div className="font-medium">No files at hand? Open an example.</div>
+      {err && (
+        <div role="alert" className="text-[#a2442a] text-[12px] mt-1">
+          {err}
         </div>
-        {err && (
-          <div role="alert" className="text-[#a2442a] text-[12px] mt-1">
-            {err}
+      )}
+      <div className="mt-3 flex flex-col gap-2">
+        {EXAMPLES.map((ex) => (
+          <div key={ex.name} className="flex items-center gap-3">
+            <div className="flex-1">
+              <div className="text-[13px] font-medium">{ex.title}</div>
+              <div className="text-ink-2 text-[12.5px]">{ex.blurb}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => open(ex.name)}
+              disabled={busy !== null}
+              aria-label={`Open example ${ex.title}`}
+              className="h-9 px-4 rounded-lg border border-line bg-white text-ink font-medium hover:bg-hover disabled:opacity-60 whitespace-nowrap"
+            >
+              {busy === ex.name ? "Preparing…" : "Open"}
+            </button>
           </div>
-        )}
+        ))}
       </div>
-      <button
-        type="button"
-        onClick={open}
-        disabled={busy}
-        className="h-9 px-4 rounded-lg border border-line bg-white text-ink font-medium hover:bg-hover disabled:opacity-60 whitespace-nowrap"
-      >
-        {busy ? "Preparing…" : "Open example"}
-      </button>
     </div>
   );
 }

@@ -233,3 +233,27 @@ def test_sample_residence_has_a_fitted_floor(tmp_path):
     assert bath["area_m2"] == 6.0 and bath["x"] < 0 and bath["z"] < 0  # north-west in plan (IFC +y is plan -z)
     assert all(not lv.rooms for lv in res.levels if lv.raw_label != "Level 03")
     assert not res.notes  # every element sits on a storey
+
+
+def test_sample_terraces_has_real_storeys(tmp_path):
+    from app.analysis.ifc import analyse_ifc
+    from app.samples_terraces import make_terraces
+
+    p = tmp_path / "t.ifc"
+    make_terraces(p)
+    out = tmp_path / "out"
+    out.mkdir()
+    res = analyse_ifc(p, "f", out, lambda *a: None)
+    labels = [lv.raw_label for lv in res.levels]
+    assert labels[:3] == ["B1", "Level 00", "Level 01"] and labels[-1] == "Level 12" and len(labels) == 14
+    assert all(lv.geometry_path for lv in res.levels) and not res.notes
+    assert [lv.elevation_m for lv in res.levels][2:4] == [5.0, 8.3]
+
+
+def test_unknown_sample_is_404():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as client:
+        assert client.post("/api/samples/nope").status_code == 404

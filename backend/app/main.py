@@ -115,20 +115,33 @@ async def create_building(files: list[UploadFile] = File(...), name: str | None 
         return {"building_id": b.id, "run_id": run.id}
 
 
-@app.post("/api/samples/residence", status_code=201)
-def create_sample_residence():
-    """An example building with one fully laid-out floor (Level 03), analysed like any upload."""
+def _samples():
     from .samples import make_residence
+    from .samples_terraces import make_terraces
 
+    return {
+        "residence": ("Harbour Residence", "harbour_residence.ifc", make_residence),
+        "terraces": ("Terraced Tower", "terraced_tower.ifc", make_terraces),
+    }
+
+
+@app.post("/api/samples/{name}", status_code=201)
+def create_sample(name: str):
+    """An example building, analysed like any upload: `residence` (one fully laid-out floor, Level 03) or
+    `terraces` (a tower of stacked inverted cones with roof gardens, dimensions estimated from a rendering)."""
+    samples = _samples()
+    if name not in samples:
+        raise HTTPException(404, f"No example called {name}")
+    title, filename, make = samples[name]
     with SessionLocal() as db:
-        b = Building(name="Harbour Residence")
+        b = Building(name=title)
         db.add(b)
         db.flush()
-        key = storage.new_key(b.id, "harbour_residence.ifc")
+        key = storage.new_key(b.id, filename)
         path = storage.path_for(key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        make_residence(path)
-        db.add(SourceFile(building_id=b.id, filename="harbour_residence.ifc", storage_key=key, size=path.stat().st_size))
+        make(path)
+        db.add(SourceFile(building_id=b.id, filename=filename, storage_key=key, size=path.stat().st_size))
         run = AnalysisRun(building_id=b.id)
         db.add(run)
         db.commit()

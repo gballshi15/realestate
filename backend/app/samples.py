@@ -88,7 +88,7 @@ class _Builder:
     def rect(self, cls: str, name: str, x0: float, y0: float, x1: float, y1: float, z: float, h: float):
         return self.box(cls, name, min(x0, x1), min(y0, y1), z, abs(x1 - x0), abs(y1 - y0), h)
 
-    def slab(self, name: str, w: float, d: float, z: float):
+    def slab(self, name: str, w: float, d: float, z: float, cx: float = 0.0, cy: float = 0.0):
         import ifcopenshell.api.geometry
         import ifcopenshell.api.root
 
@@ -97,7 +97,7 @@ class _Builder:
             self.m, context=self.body, depth=SLAB,
             polyline=[(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)])
         ifcopenshell.api.geometry.assign_representation(self.m, product=e, representation=rep)
-        ifcopenshell.api.geometry.edit_object_placement(self.m, product=e, matrix=_matrix(z=z))
+        ifcopenshell.api.geometry.edit_object_placement(self.m, product=e, matrix=_matrix(cx, cy, z))
         self.items.append(e)
 
     def space(self, storey, name: str, x0: float, y0: float, x1: float, y1: float, z: float):
@@ -121,11 +121,12 @@ class _Builder:
         self.items = []
 
 
-def _envelope(b: _Builder, name: str, w: float, d: float, z: float, h: float, kind: str) -> None:
-    """Four sides, counter-clockwise, so each side's inside is to its left."""
+def _envelope(b: _Builder, name: str, w: float, d: float, z: float, h: float, kind: str,
+              cx: float = 0.0, cy: float = 0.0) -> None:
+    """Four sides, counter-clockwise, so each side's inside is to its left. Centred on (cx, cy)."""
     wall_h = h - SLAB if kind != "parapet" else h
-    sides = [(-w / 2, -d / 2, 0.0, w), (w / 2, -d / 2, np.pi / 2, d),
-             (w / 2, d / 2, np.pi, w), (-w / 2, d / 2, -np.pi / 2, d)]
+    sides = [(cx - w / 2, cy - d / 2, 0.0, w), (cx + w / 2, cy - d / 2, np.pi / 2, d),
+             (cx + w / 2, cy + d / 2, np.pi, w), (cx - w / 2, cy + d / 2, -np.pi / 2, d)]
     for x, y, rot, length in sides:
         c, s = np.cos(rot), np.sin(rot)
 
