@@ -214,3 +214,22 @@ def test_photo_without_key_asks_for_floor_count(tmp_path, monkeypatch):
         assert client.delete(f"/api/buildings/{bid}").status_code == 204
         assert client.get(f"/api/buildings/{bid}").status_code == 404
         assert not (tmp_path / "files" / bid).exists()
+
+
+def test_sample_residence_has_a_fitted_floor(tmp_path):
+    from app.analysis.ifc import analyse_ifc
+    from app.samples import make_residence
+
+    p = tmp_path / "res.ifc"
+    make_residence(p)
+    out = tmp_path / "out"
+    out.mkdir()
+    res = analyse_ifc(p, "f", out, lambda *a: None)
+    assert [lv.raw_label for lv in res.levels][:2] == ["B1", "Level 00"] and len(res.levels) == 9
+    fitted = next(lv for lv in res.levels if lv.raw_label == "Level 03")
+    names = {r["name"] for r in fitted.rooms}
+    assert {"3.01 Bedroom", "3.04 Living · Kitchen", "Corridor", "Lift lobby"} <= names and len(names) == 15
+    bath = next(r for r in fitted.rooms if r["name"] == "3.01 Bathroom")
+    assert bath["area_m2"] == 6.0 and bath["x"] < 0 and bath["z"] < 0  # north-west in plan (IFC +y is plan -z)
+    assert all(not lv.rooms for lv in res.levels if lv.raw_label != "Level 03")
+    assert not res.notes  # every element sits on a storey

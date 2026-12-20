@@ -17,6 +17,7 @@ export interface Floor {
   elevation_m: number | null;
   height_m: number | null;
   outline: [number, number][] | null;
+  rooms: { name: string; x: number; z: number; area_m2: number }[];
   geometry_url: string | null;
   geometry_kind: "source" | "reconstructed";
   visible: boolean;
@@ -143,6 +144,10 @@ export const api = {
     }).then(json<Building>),
   deleteBuilding: (id: string) =>
     fetch(`/api/buildings/${id}`, { method: "DELETE" }).then(json<void>),
+  sample: () =>
+    fetch("/api/samples/residence", { method: "POST" }).then(
+      json<{ building_id: string; run_id: string }>,
+    ),
   deleteFloor: (id: string) =>
     fetch(`/api/floors/${id}`, { method: "DELETE" }).then(json<void>),
 };

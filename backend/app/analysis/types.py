@@ -26,6 +26,7 @@ class LevelCandidate:
     detail: str = ""
     confidence: float = 0.5
     state: State = "estimated"
+    rooms: list[dict] | None = None  # named spaces on this level: {"name", "x", "z", "area_m2"}
 
 
 @dataclass

@@ -93,6 +93,7 @@ class Floor(Base):
     source_label: Mapped[str | None] = mapped_column(String, nullable=True)
     name_edited: Mapped[bool] = mapped_column(Boolean, default=False)
     category_edited: Mapped[bool] = mapped_column(Boolean, default=False)
+    rooms: Mapped[list | None] = mapped_column(JSON, nullable=True)  # [{"name", "x", "z", "area_m2"}], plan metres
 
     building: Mapped[Building] = relationship(back_populates="floors")
     evidence: Mapped[list["FloorEvidence"]] = relationship(back_populates="floor", cascade="all, delete-orphan")
@@ -125,5 +126,18 @@ class AnalysisRun(Base):
     building: Mapped[Building] = relationship(back_populates="runs")
 
 
+# Columns added after the first release. create_all() never alters existing tables, so add them here.
+_ADDED_COLUMNS = {"floor": {"rooms": "JSON"}}
+
+
 def init_db() -> None:
+    from sqlalchemy import inspect, text
+
     Base.metadata.create_all(engine)
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, cols in _ADDED_COLUMNS.items():
+            have = {c["name"] for c in insp.get_columns(table)}
+            for col, sql_type in cols.items():
+                if col not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {sql_type}"))

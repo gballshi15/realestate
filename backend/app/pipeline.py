@@ -244,6 +244,7 @@ def write_floors(building_id: str, floors: list, summary: dict) -> int:
                 geometry_kind="source" if geom_key else "reconstructed",
                 state="confirmed" if (old and old.state == "confirmed" and spec.state == "estimated") else spec.state,
                 confidence=spec.confidence, source_label=spec.source_label,
+                rooms=getattr(spec, "rooms", None),
             )
             floor.evidence = [FloorEvidence(**e) for e in spec.evidence]
             db.add(floor)

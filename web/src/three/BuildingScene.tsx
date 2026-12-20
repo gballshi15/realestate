@@ -164,6 +164,8 @@ function Scene() {
               selected={selectedId === p.floor.id}
               hovered={hoveredId === p.floor.id}
               ghost={isolate && !!selectedId && selectedId !== p.floor.id}
+              showRooms={isolate && plan}
+              inside={isolate}
               // In plan view the floors above the isolated one would sit between camera and plan.
               hidden={plan && isolate && !!selected && p.order > selected.order}
               colorByCategory={colorByCategory}
