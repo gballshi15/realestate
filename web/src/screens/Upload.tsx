@@ -22,7 +22,13 @@ export default function Upload() {
   const [error, setError] = useState<string | null>(null);
   const [vision, setVision] = useState<boolean | null>(null);
   const [recent, setRecent] = useState<
-    { id: string; name: string; status: string; floors: number }[]
+    {
+      id: string;
+      name: string;
+      status: string;
+      floors: number;
+      latest_run_id: string | null;
+    }[]
   >([]);
   const input = useRef<HTMLInputElement>(null);
 
@@ -224,7 +230,7 @@ export default function Upload() {
             The file type is recognised from its content, so there is nothing to
             choose.
             {vision === false &&
-              " Reading photos and scanned drawings needs the AI service, which is not configured yet: IFC models, 3D models and PDFs with text work now."}
+              " IFC models, 3D models and PDFs with text are read now. Photos and scanned drawings need the AI service, which is not set up yet: you can enter their floor count yourself."}
           </p>
 
           {recent.length > 0 && (
@@ -233,18 +239,14 @@ export default function Upload() {
                 Recent buildings
               </h2>
               <ul className="m-0 p-0 list-none border-t border-line-soft">
-                {recent.slice(0, 6).map((b) => (
-                  <li key={b.id} className="border-b border-line-soft">
-                    <a
-                      href={`#/b/${b.id}`}
-                      className="flex items-center justify-between py-2.5 text-ink no-underline hover:bg-hover px-1 rounded"
-                    >
-                      <span className="font-medium">{b.name}</span>
-                      <span className="text-ink-2 text-[12px]">
-                        {b.status === "ready" ? `${b.floors} levels` : b.status}
-                      </span>
-                    </a>
-                  </li>
+                {recent.slice(0, 8).map((b) => (
+                  <RecentRow
+                    key={b.id}
+                    b={b}
+                    onDeleted={() =>
+                      setRecent((cur) => cur.filter((x) => x.id !== b.id))
+                    }
+                  />
                 ))}
               </ul>
             </section>
@@ -252,5 +254,88 @@ export default function Upload() {
         </div>
       </main>
     </div>
+  );
+}
+
+const STATUS_TEXT: Record<string, string> = {
+  queued: "Waiting",
+  analysing: "Analysing…",
+  needs_input: "Needs floor count",
+  failed: "Could not be read",
+};
+
+function RecentRow({
+  b,
+  onDeleted,
+}: {
+  b: {
+    id: string;
+    name: string;
+    status: string;
+    floors: number;
+    latest_run_id: string | null;
+  };
+  onDeleted: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const href =
+    b.status === "ready" || !b.latest_run_id
+      ? `#/b/${b.id}`
+      : `#/run/${b.latest_run_id}`;
+  const remove = async () => {
+    try {
+      await api.deleteBuilding(b.id);
+      onDeleted();
+    } catch (e) {
+      setErr((e as Error).message);
+      setConfirm(false);
+    }
+  };
+  return (
+    <li className="group flex items-center border-b border-line-soft">
+      <a
+        href={href}
+        className="flex-1 min-w-0 flex items-center justify-between py-2.5 text-ink no-underline hover:bg-hover px-1 rounded"
+      >
+        <span className="font-medium truncate">{b.name}</span>
+        <span
+          className={`text-[12px] ${b.status === "failed" || b.status === "needs_input" ? "text-[#9a6a1e]" : "text-ink-2"}`}
+        >
+          {err ??
+            (b.status === "ready"
+              ? `${b.floors} levels`
+              : (STATUS_TEXT[b.status] ?? b.status))}
+        </span>
+      </a>
+      {confirm ? (
+        <span className="flex items-center gap-1 pl-2 text-[12px]">
+          <button
+            type="button"
+            onClick={remove}
+            className="h-7 px-2 rounded-md border-0 bg-[#a2442a] text-white"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirm(false)}
+            className="h-7 px-2 rounded-md border-0 bg-transparent text-ink-2 hover:bg-hover"
+          >
+            Cancel
+          </button>
+        </span>
+      ) : (
+        <button
+          type="button"
+          aria-label={`Delete ${b.name}`}
+          title="Delete"
+          onClick={() => setConfirm(true)}
+          className="ml-1 w-7 h-7 rounded-md border-0 bg-transparent text-ink-3 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-hover"
+        >
+          ×
+        </button>
+      )}
+    </li>
   );
 }

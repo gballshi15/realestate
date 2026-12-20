@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type Building, type RunEvent } from "../api";
 import { go } from "../App";
 import { Logo } from "../components/Logo";
+import { ManualFloors } from "../components/ManualFloors";
 
 type Stage = [string, string];
 
 export default function Processing({ runId }: { runId: string }) {
   const [stages, setStages] = useState<Stage[]>([]);
   const [events, setEvents] = useState<RunEvent[]>([]);
-  const [status, setStatus] = useState<"running" | "done" | "failed">(
-    "running",
-  );
+  const [status, setStatus] = useState<
+    "running" | "done" | "failed" | "needs_input"
+  >("running");
   const [building, setBuilding] = useState<Building | null>(null);
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const [decided, setDecided] = useState<Record<string, "keep" | "remove">>({});
@@ -112,9 +113,11 @@ export default function Processing({ runId }: { runId: string }) {
             <h1 className="mt-2 mb-0 font-serif font-normal text-[44px] leading-[1.1]">
               {status === "failed"
                 ? "We couldn’t read this building."
-                : status === "done" && building
-                  ? `${building.floors.length} levels found.`
-                  : "Reading your building…"}
+                : status === "needs_input"
+                  ? "No floors found in these files."
+                  : status === "done" && building
+                    ? `${building.floors.length} levels found.`
+                    : "Reading your building…"}
             </h1>
           </div>
 
@@ -193,6 +196,16 @@ export default function Processing({ runId }: { runId: string }) {
               </li>
             ))}
           </ol>
+
+          {status === "needs_input" && buildingId && (
+            <ManualFloors
+              buildingId={buildingId}
+              reason={
+                events.find((e) => e.kind === "needs_input")?.message ??
+                "None of the files could be read."
+              }
+            />
+          )}
 
           {status === "failed" && (
             <div className="bg-white border border-line rounded-2xl p-5 flex flex-col gap-3">

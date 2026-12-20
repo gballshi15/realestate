@@ -56,7 +56,13 @@ export interface Building {
 export interface RunEvent {
   t: number;
   stage: string;
-  kind: "stage_start" | "stage_done" | "info" | "complete" | "error";
+  kind:
+    | "stage_start"
+    | "stage_done"
+    | "info"
+    | "complete"
+    | "error"
+    | "needs_input";
   message: string;
   data: Record<string, unknown>;
 }
@@ -87,6 +93,7 @@ export const api = {
           name: string;
           status: string;
           floors: number;
+          latest_run_id: string | null;
           created_at: string;
         }[]
       >,
@@ -125,6 +132,17 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }).then(json<Floor>),
+  manualFloors: (
+    id: string,
+    body: { floors_above: number; basements: number; roof: boolean },
+  ) =>
+    fetch(`/api/buildings/${id}/manual-floors`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(json<Building>),
+  deleteBuilding: (id: string) =>
+    fetch(`/api/buildings/${id}`, { method: "DELETE" }).then(json<void>),
   deleteFloor: (id: string) =>
     fetch(`/api/floors/${id}`, { method: "DELETE" }).then(json<void>),
 };

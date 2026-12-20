@@ -3,6 +3,7 @@ import { Sidebar } from "../components/Sidebar";
 import { InfoPanel } from "../components/InfoPanel";
 const BuildingScene = lazy(() => import("../three/BuildingScene"));
 import { useWorkspace } from "../store";
+import { go } from "../App";
 
 function ToolBtn({
   label,
@@ -124,6 +125,16 @@ export default function Workspace({ buildingId }: { buildingId: string }) {
     load(buildingId);
   }, [buildingId, load, select]);
 
+  // A building whose files gave no floors goes back to its run page, where the floor count can be entered.
+  useEffect(() => {
+    if (
+      building?.id === buildingId &&
+      building.status === "needs_input" &&
+      building.latest_run_id
+    )
+      go(`/run/${building.latest_run_id}`);
+  }, [building, buildingId]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -179,9 +190,10 @@ export default function Workspace({ buildingId }: { buildingId: string }) {
           </Suspense>
           <div className="absolute left-4 top-4 flex flex-col gap-2 max-w-[420px] pointer-events-none">
             {estimatedGeometry && (
-              <div className="self-start flex items-center gap-2 h-7 px-3 rounded-full bg-white/95 border border-dashed border-[#bdb7ad] text-[12px] text-ink-2">
-                Estimated geometry: shapes are reconstructed from{" "}
-                {building.summary.base_source ?? "the sources"}, not measured
+              <div className="self-start flex items-center gap-2 min-h-7 py-1 px-3 rounded-lg bg-white/95 border border-dashed border-[#bdb7ad] text-[12px] text-ink-2">
+                {building.summary.base_source === "user"
+                  ? "Floor count entered by you · heights and footprint are placeholders"
+                  : `Estimated geometry: shapes are reconstructed from the ${({ mesh: "3D model", ifc: "IFC model", drawing: "drawings", photo: "photo" } as Record<string, string>)[building.summary.base_source ?? ""] ?? "sources"}, not measured`}
               </div>
             )}
             {conflicts.map((c, i) => (

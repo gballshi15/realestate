@@ -279,7 +279,9 @@ export function Sidebar() {
 
       <div className="px-2 pt-3 pb-2 flex-1 overflow-y-auto">
         <div className="px-3 pb-2 text-ink-3 text-[11px] tracking-[.06em] uppercase">
-          Floors · detected automatically
+          {building.summary.base_source === "user"
+            ? "Floors · entered by you"
+            : "Floors · detected automatically"}
         </div>
         {floors.map((f) => (
           <FloorRow key={f.id} floor={f} />
@@ -357,7 +359,10 @@ function AddFiles({ buildingId }: { buildingId: string }) {
         {busy ? "Uploading…" : "+ Add files"}
       </button>
       {err && (
-        <div role="alert" className="basis-full mt-1 text-[12px] leading-snug text-[#a2442a]">
+        <div
+          role="alert"
+          className="basis-full mt-1 text-[12px] leading-snug text-[#a2442a]"
+        >
           {err}
         </div>
       )}

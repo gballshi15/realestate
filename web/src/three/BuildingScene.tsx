@@ -73,9 +73,22 @@ function Scene() {
     const target = i >= 0 ? bounds([placed[i]], [offsets[i]]) : box;
     const size = target.getSize(new THREE.Vector3());
     const center = target.getCenter(new THREE.Vector3());
-    const r = (Math.max(size.x, size.z) / 2 / Math.tan(THREE.MathUtils.degToRad(17.5))) * 1.15 + 2;
+    const r =
+      (Math.max(size.x, size.z) /
+        2 /
+        Math.tan(THREE.MathUtils.degToRad(17.5))) *
+        1.15 +
+      2;
     // Straight down, with a hair of offset so the orbit has a defined up direction.
-    c.setLookAt(center.x, target.max.y + r, center.z + 0.001, center.x, center.y, center.z, true);
+    c.setLookAt(
+      center.x,
+      target.max.y + r,
+      center.z + 0.001,
+      center.x,
+      center.y,
+      center.z,
+      true,
+    );
   };
 
   // First view, and re-frame when the explode state changes the building's size.
@@ -93,7 +106,7 @@ function Scene() {
     if (camera.kind === "zoomIn") c.dolly(c.distance * 0.25, true);
     else if (camera.kind === "zoomOut") c.dolly(-c.distance * 0.33, true);
     else if (camera.kind === "plan") planView();
- else frame(box);
+    else frame(box);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera]);
 

@@ -196,7 +196,13 @@ function EstimatedEdge({
   );
 }
 
-export function FloorObject({ placed, onSelect, onHover, hidden, ...s }: Props) {
+export function FloorObject({
+  placed,
+  onSelect,
+  onHover,
+  hidden,
+  ...s
+}: Props) {
   const group = useRef<THREE.Group>(null);
   const cat = category(placed.floor.category);
   useOffset(group, s.offset);

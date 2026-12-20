@@ -35,6 +35,10 @@ STAGES = [
 ]
 
 
+class NeedsInput(Exception):
+    """No file gave floors, but the user can still supply them (e.g. a photo while the AI service is off)."""
+
+
 class Run:
     def __init__(self, run_id: str):
         self.run_id = run_id
@@ -80,6 +84,15 @@ def run_analysis(run_id: str) -> None:
             db.get(Building, building_id).status = "ready"
             db.commit()
         r.event("visualize", "complete", "Analysis complete")
+    except NeedsInput as e:
+        with SessionLocal() as db:
+            run = db.get(AnalysisRun, run_id)
+            run.status, run.error, run.finished_at = "needs_input", str(e), datetime.now(timezone.utc)
+            b = db.get(Building, building_id)
+            b.status = "needs_input"
+            b.summary = {**(b.summary or {}), "needs_input": str(e), "vision_configured": vision.configured()}
+            db.commit()
+        r.event("levels", "needs_input", str(e))
     except Exception as e:  # noqa: BLE001 - surface every failure to the user
         log.exception("analysis failed")
         with SessionLocal() as db:
@@ -176,7 +189,11 @@ def _run(r: Run, building_id: str, files: list[tuple[str, str, str]]) -> None:
     fused = fuse(results)
     if not fused.floors:
         r.done("levels", "No floors could be detected")
-        raise RuntimeError(fused.notes[0] if fused.notes else "No floors detected")
+        if not vision.configured() and images:
+            raise NeedsInput("Photos and scanned drawings are read by the AI service, which is not set up. "
+                             "Add an API key, or enter the number of floors yourself.")
+        raise NeedsInput("None of the files showed enough to find floors. Add another file of this building, "
+                         "or enter the number of floors yourself.")
     det = sum(1 for f in fused.floors if f.state == "detected")
     est = len(fused.floors) - det
     r.done("levels", f"{len(fused.floors)} levels: {det} detected" + (f", {est} estimated" if est else ""))
@@ -193,6 +210,16 @@ def _run(r: Run, building_id: str, files: list[tuple[str, str, str]]) -> None:
 
     # 5. Visualize: store per-floor geometry and write floors, keeping the user's edits.
     r.start("visualize")
+    n_geom = write_floors(building_id, fused.floors, {
+        "base_source": fused.base_source, "notes": fused.notes, "conflicts": fused.conflicts,
+        "needs_review": fused.needs_review, "vision_configured": vision.configured(),
+    })
+    r.done("visualize", f"{n_geom} floors with source geometry, {len(fused.floors) - n_geom} reconstructed")
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def write_floors(building_id: str, floors: list, summary: dict) -> int:
+    """Replace a building's floors, keeping names, categories and confirmations the user set. Returns geometry count."""
     with SessionLocal() as db:
         building = db.get(Building, building_id)
         previous = {(f.level_index, f.kind): f for f in building.floors}
@@ -200,7 +227,7 @@ def _run(r: Run, building_id: str, files: list[tuple[str, str, str]]) -> None:
             db.delete(f)
         db.flush()
         n_geom = 0
-        for spec in fused.floors:
+        for spec in floors:
             geom_key = None
             if spec.geometry_path:
                 geom_key = storage.new_key(building_id, f"level_{spec.level_index}.glb", folder="geometry")
@@ -220,13 +247,9 @@ def _run(r: Run, building_id: str, files: list[tuple[str, str, str]]) -> None:
             )
             floor.evidence = [FloorEvidence(**e) for e in spec.evidence]
             db.add(floor)
-        building.summary = {
-            "base_source": fused.base_source, "notes": fused.notes, "conflicts": fused.conflicts,
-            "needs_review": fused.needs_review, "vision_configured": vision.configured(),
-        }
+        building.summary = summary
         db.commit()
-    r.done("visualize", f"{n_geom} floors with source geometry, {len(fused.floors) - n_geom} reconstructed")
-    shutil.rmtree(work, ignore_errors=True)
+    return n_geom
 
 
 class Worker(threading.Thread):

@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import json
 import os
+import shutil
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -12,13 +13,14 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from . import storage
 from .analysis import vision
 from .db import AnalysisRun, Building, Floor, SessionLocal, SourceFile, init_db
-from .pipeline import STAGES, Worker
+from .analysis.manual import manual_floors
+from .pipeline import STAGES, Worker, write_floors
 
 MAX_FILE_BYTES = int(os.environ.get("STOREY_MAX_FILE_MB", "200")) * 1024 * 1024
 MAX_FILES = 20
@@ -82,6 +84,7 @@ def list_buildings():
     with SessionLocal() as db:
         bs = db.scalars(select(Building).order_by(Building.created_at.desc()).limit(50)).all()
         return [{"id": b.id, "name": b.name, "status": b.status, "floors": len(b.floors),
+                 "latest_run_id": max(b.runs, key=lambda r: r.created_at).id if b.runs else None,
                  "created_at": b.created_at.isoformat()} for b in bs]
 
 
@@ -207,6 +210,39 @@ def patch_floor(floor_id: str, body: FloorPatch):
         return floor_json(f)
 
 
+class ManualFloors(BaseModel):
+    floors_above: int = Field(ge=1, le=200, description="Ground floor included")
+    basements: int = Field(0, ge=0, le=20)
+    roof: bool = True
+
+
+@app.post("/api/buildings/{building_id}/manual-floors")
+def set_manual_floors(building_id: str, body: ManualFloors):
+    """Floors from the user's own count, for when no file could be read. Stored as confirmed, with placeholder geometry."""
+    with SessionLocal() as db:
+        b = db.get(Building, building_id) or _404()
+        summary = {**(b.summary or {}), "base_source": "user", "needs_input": None, "needs_review": False,
+                   "notes": ["Floor count entered by you. Heights and footprint are placeholders until a model, "
+                             "drawing or readable photo is added."]}
+    write_floors(building_id, manual_floors(body.floors_above, body.basements, body.roof), summary)
+    with SessionLocal() as db:
+        b = db.get(Building, building_id)
+        b.status = "ready"
+        db.commit()
+        return building_json(b)
+
+
+@app.delete("/api/buildings/{building_id}", status_code=204)
+def delete_building(building_id: str):
+    with SessionLocal() as db:
+        b = db.get(Building, building_id) or _404()
+        if b.status in ("queued", "analysing"):
+            raise HTTPException(409, "This building is still being analysed")
+        db.delete(b)
+        db.commit()
+    shutil.rmtree(storage.path_for(f"{building_id}/x").parent, ignore_errors=True)
+
+
 @app.delete("/api/floors/{floor_id}", status_code=204)
 def delete_floor(floor_id: str):
     """Used when the user rejects an estimated level."""
@@ -241,7 +277,7 @@ async def run_events(run_id: str):
             for ev in events[sent:]:
                 yield f"data: {json.dumps(ev)}\n\n"
             sent = len(events)
-            if status in ("done", "failed"):
+            if status in ("done", "failed", "needs_input"):
                 yield f"event: end\ndata: {json.dumps({'status': status})}\n\n"
                 return
             await asyncio.sleep(0.4)
