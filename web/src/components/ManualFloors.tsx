@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { go } from "../App";
+import { useWorkspace } from "../store";
 
 /** Shown when no file could be read: the user types the floor count instead. */
 export function ManualFloors({
@@ -21,11 +22,13 @@ export function ManualFloors({
     setBusy(true);
     setErr(null);
     try {
-      await api.manualFloors(buildingId, {
+      const b = await api.manualFloors(buildingId, {
         floors_above: above,
         basements,
         roof,
       });
+      // Replace any copy the workspace still holds from before, or it would bounce back here.
+      useWorkspace.setState({ building: b, selectedId: null });
       go(`/b/${buildingId}`);
     } catch (x) {
       setErr((x as Error).message);
