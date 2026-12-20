@@ -215,6 +215,8 @@ export function FloorObject({
   const bump = useMemo(() => () => setVersion((v) => v + 1), []);
   useStyling(group, s, cat.color, version);
   const url = placed.floor.geometry_url;
+  // three.js raycasting ignores `visible`, so hidden floors must opt out of pointer events themselves.
+  const interactive = placed.floor.visible && !hidden && !s.ghost;
 
   const labelPos = useMemo(() => {
     const xs = placed.outline.map((p) => p[0]);
@@ -230,10 +232,13 @@ export function FloorObject({
       ref={group}
       visible={placed.floor.visible && !hidden}
       onClick={(e) => {
+        if (!interactive) return; // let hidden or ghosted floors pass the click through
         e.stopPropagation();
+        if (e.delta > 4) return; // the end of a rotate drag, not a click
         onSelect();
       }}
       onPointerOver={(e) => {
+        if (!interactive) return;
         e.stopPropagation();
         onHover(true);
       }}
