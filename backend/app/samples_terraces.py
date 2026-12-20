@@ -6,9 +6,10 @@ openings, ten 3.3 m floors and two set-back garden levels, about 50 m to the top
 
 The facade follows the rendering from bottom to top:
 - Level 01 to Level 06: shallow oval balcony trays around every floor, shifted half a bay on alternate floors, each
-  carried by a tapered column that stands on the trays of the floor below. Glazing with terracotta piers behind.
-- Level 07 to Level 10: the plate grows a metre on each side and the trays become large inverted cones, about one
-  and a half storeys deep, some of them planted with a small tree, with straw parasols on many balconies.
+  carried by a tapered column that stands on the trays of the floor below. Curtained glazing and terracotta piers
+  behind.
+- Level 07 to Level 10: the plate grows a metre on each side and the trays become large inverted cones, a little over two
+  storeys deep, some of them planted with a small tree, with straw parasols on many balconies.
 - Level 11: the roof deck. A straight-sided planter box on the west half, a set-back block of cones on the east.
 - Level 12: a giant round planter bowl crowning the set-back block, thick with planting and trees.
 
@@ -29,15 +30,15 @@ NAME = "Terraced Tower"
 W, D = 46.0, 32.0  # floor plate, metres (estimated)
 H = 3.3  # typical storey height
 GROUND = 5.0
-BAY = 6.5  # tray and cone spacing along the facade
+BAY = 7.5  # tray and cone spacing along the facade
 GLASS = 1.2  # glazing line, set back from the slab edge
 TRAY_FLOORS = range(1, 7)  # Level 01 to Level 06; Level 07 to Level 10 carry cones
 GROW = 1.0  # the cone floors' plate is this much wider on every side
 
 COLOURS = {
-    "Sandstone": ((0.87, 0.74, 0.58), 0.0),
-    "Terracotta": ((0.72, 0.47, 0.30), 0.0),
-    "Glass": ((0.90, 0.93, 0.93), 0.8),
+    "Sandstone": ((1.0, 0.82, 0.62), 0.0),
+    "Terracotta": ((0.78, 0.46, 0.27), 0.0),
+    "Curtain": ((0.66, 0.53, 0.41), 0.15),
     "Straw": ((0.85, 0.68, 0.40), 0.0),
     "Foliage": ((0.38, 0.52, 0.27), 0.0),
     "Cypress": ((0.24, 0.38, 0.20), 0.0),
@@ -124,21 +125,20 @@ class _Tower(_Builder):
     # Facade parts. `z` is the balcony's floor level, `rot` the direction the facade runs.
 
     def tray(self, x, y, z, rot):
-        """Oval balcony tray, about 6.2 x 3.4 m, flush with the floor, with a glass balustrade."""
-        body = self.revolved("tray", [(0.0, -0.9), (2.45, -0.9), (3.1, 0.0), (0.0, 0.0)], "Sandstone", 20, 0.55)
-        rail = self.revolved("tray rail", [(3.0, 0.0), (3.06, 0.0), (3.06, 1.05), (3.0, 1.05)], "Glass", 20, 0.55)
+        """Oval balcony tray, about 6 x 2.7 m and 1.1 m deep, sloping in towards its underside, flush with the
+        floor. The rendering's glass balustrades are left out: drawn flat they read as solid bands."""
+        body = self.revolved("tray", [(0.0, -1.1), (2.4, -1.1), (3.0, 0.0), (0.0, 0.0)], "Sandstone", 24, 0.45)
         self.instance("IfcSlab", "Balcony tray", body, x, y, z, rot)
-        self.instance("IfcRailing", "Glass balustrade", rail, x, y, z, rot)
 
     def tray_column(self, x, y, z0, z1):
         h = round(z1 - z0, 2)
         rmap = self.revolved(("tcol", h), [(0.0, 0.0), (0.28, 0.0), (0.8, h), (0.0, h)], "Sandstone", 14)
         self.instance("IfcColumn", "Tapered column", rmap, x, y, z0)
 
-    def cone(self, x, y, z, depth, rim=3.1, planted=False):
+    def cone(self, x, y, z, depth, rim=3.0, planted=False):
         """Inverted cone, its rim a round balcony at `z`, its tip `depth` below. Planted cones hold a small tree."""
         d = round(depth, 2)
-        body = self.revolved(("cone", d, rim), [(0.0, -d), (0.3, -d), (rim, -0.25), (rim, 0.0), (0.0, 0.0)],
+        body = self.revolved(("cone", d, rim), [(0.0, -d), (0.25, -d), (rim, -0.25), (rim, 0.0), (0.0, 0.0)],
                              "Sandstone", 18)
         self.instance("IfcColumn", "Cone balcony", body, x, y, z)
         if planted:
@@ -146,10 +146,6 @@ class _Tower(_Builder):
                                  "Foliage", 14)
             self.instance("IfcGeographicElement", "Planting", soil, x, y, z)
             self.tree(x, y, z + 0.5, "olive", 0.7)
-        else:
-            rail = self.revolved(("cone rail", rim), [(rim - 0.08, 0.0), (rim, 0.0), (rim, 1.05), (rim - 0.08, 1.05)],
-                                 "Glass", 18)
-            self.instance("IfcRailing", "Glass balustrade", rail, x, y, z)
 
     def parasol(self, x, y, z):
         pole = self.revolved("parasol pole", [(0.0, 0.0), (0.04, 0.0), (0.04, 2.4), (0.0, 2.4)], "Bark", 6)
@@ -254,9 +250,8 @@ def _outward(x, y, rot, dist):
 def _glazed(b: _Tower, name: str, w: float, d: float, z: float, h: float, cx=0.0, cy=0.0):
     n = len(b.items)
     _envelope(b, name, w, d, z, h, "glazed", cx, cy)
-    for e in b.items[n:]:  # warm piers and spandrels like the rendering; glazing keeps its glass colour
-        if not e.is_a("IfcWindow"):
-            b.paint(e, "Terracotta")
+    for e in b.items[n:]:  # warm piers, and glazing that reads dark and warm behind curtains, like the rendering
+        b.paint(e, "Curtain" if e.is_a("IfcWindow") else "Terracotta")
 
 
 def _core(b: _Tower, z: float, h: float):
@@ -309,7 +304,7 @@ def make_terraces(path: Path) -> None:
             _slab(b, name, w, d, z)
             for x, y, rot in _ring(w, d, shift):
                 planted = rng.random() < 0.08
-                b.cone(x, y, z + SLAB, 1.5 * H, planted=planted)
+                b.cone(x, y, z + SLAB, 2.2 * H, planted=planted)
                 if not planted and rng.random() < 0.35:
                     b.parasol(*_outward(x, y, rot, 1.4), z + SLAB)
         _glazed(b, name, W - 2 * GLASS, D - 2 * GLASS, z, H)
@@ -322,7 +317,7 @@ def make_terraces(path: Path) -> None:
     w, d = W + 2 * GROW, D + 2 * GROW
     _slab(b, "Level 11", w, d, z)
     for x, y, rot in _ring(w, d, 0.5):
-        b.cone(x, y, z + SLAB, 1.5 * H, planted=rng.random() < 0.1)
+        b.cone(x, y, z + SLAB, 2.2 * H, planted=rng.random() < 0.1)
     b.planter_box("West garden", -13.0, 2.0, z + SLAB, 20.0, 22.0, 3.2)
     for x, y, k in ((-20, 10, "olive"), (-14, 11, "cypress"), (-7, 9, "olive"), (-19, -3, "olive"),
                     (-9, -4, "olive"), (-13, 3, "cypress"), (-21, 4, "olive")):
