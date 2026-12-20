@@ -144,8 +144,8 @@ export const api = {
     }).then(json<Building>),
   deleteBuilding: (id: string) =>
     fetch(`/api/buildings/${id}`, { method: "DELETE" }).then(json<void>),
-  sample: () =>
-    fetch("/api/samples/residence", { method: "POST" }).then(
+  sample: (name: "residence" | "terraces") =>
+    fetch(`/api/samples/${name}`, { method: "POST" }).then(
       json<{ building_id: string; run_id: string }>,
     ),
   deleteFloor: (id: string) =>
