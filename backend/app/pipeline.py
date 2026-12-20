@@ -78,13 +78,15 @@ def run_analysis(run_id: str) -> None:
         files = [(f.id, f.filename, f.storage_key) for f in building.files]
     try:
         _run(r, building_id, files)
+        # Log the closing event before the status flips, so a client that sees the final status also sees it.
+        r.event("visualize", "complete", "Analysis complete")
         with SessionLocal() as db:
             run = db.get(AnalysisRun, run_id)
             run.status, run.finished_at = "done", datetime.now(timezone.utc)
             db.get(Building, building_id).status = "ready"
             db.commit()
-        r.event("visualize", "complete", "Analysis complete")
     except NeedsInput as e:
+        r.event("levels", "needs_input", str(e))
         with SessionLocal() as db:
             run = db.get(AnalysisRun, run_id)
             run.status, run.error, run.finished_at = "needs_input", str(e), datetime.now(timezone.utc)
@@ -92,7 +94,6 @@ def run_analysis(run_id: str) -> None:
             b.status = "needs_input"
             b.summary = {**(b.summary or {}), "needs_input": str(e), "vision_configured": vision.configured()}
             db.commit()
-        r.event("levels", "needs_input", str(e))
     except Exception as e:  # noqa: BLE001 - surface every failure to the user
         log.exception("analysis failed")
         with SessionLocal() as db:
