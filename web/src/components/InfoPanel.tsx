@@ -16,6 +16,7 @@ const METHOD_TEXT: Record<string, string> = {
   mesh_whole: "Whole 3D model",
   drawing_label: "Level label in drawing",
   vision: "Read by AI vision",
+  user_entered: "Entered by you",
 };
 
 export function levelCode(f: Floor) {

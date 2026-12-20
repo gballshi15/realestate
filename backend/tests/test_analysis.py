@@ -168,3 +168,49 @@ def test_api_end_to_end(samples, tmp_path, monkeypatch):
         r = client.post(f"/api/buildings/{bid}/files",
                         files=[("files", ("copy.glb", (samples / "tower.glb").read_bytes()))])
         assert r.status_code == 409 and "Already part" in r.json()["detail"]
+
+
+def test_photo_without_key_asks_for_floor_count(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "files"))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    import importlib
+
+    import app.db
+    import app.storage
+    import app.pipeline
+    import app.main
+    for m in (app.db, app.storage, app.pipeline, app.main):
+        importlib.reload(m)
+    from fastapi.testclient import TestClient
+
+    from tests_helpers import tiny_jpeg
+
+    with TestClient(app.main.app) as client:
+        r = client.post("/api/buildings", files=[("files", ("towers.jpg", tiny_jpeg()))])
+        run_id, bid = r.json()["run_id"], r.json()["building_id"]
+        for _ in range(200):
+            run = client.get(f"/api/runs/{run_id}").json()
+            if run["status"] not in ("queued", "running"):
+                break
+            time.sleep(0.1)
+        assert run["status"] == "needs_input", run
+        assert any(e["kind"] == "needs_input" and "API key" in e["message"] for e in run["events"])
+        b = client.get(f"/api/buildings/{bid}").json()
+        assert b["status"] == "needs_input" and b["floors"] == []
+        listed = next(x for x in client.get("/api/buildings").json() if x["id"] == bid)
+        assert listed["latest_run_id"] == run_id
+
+        assert client.post(f"/api/buildings/{bid}/manual-floors", json={"floors_above": 0}).status_code == 422
+        b = client.post(f"/api/buildings/{bid}/manual-floors",
+                        json={"floors_above": 25, "basements": 2, "roof": True}).json()
+        assert b["status"] == "ready"
+        names = [f["name"] for f in b["floors"]]
+        assert names[:3] == ["Basement 02", "Basement 01", "Ground Floor"] and names[-1] == "Roof"
+        assert len(names) == 28 and names[-2] == "Floor 24"
+        assert all(f["state"] == "confirmed" and f["geometry_kind"] == "reconstructed" for f in b["floors"])
+
+        assert client.delete(f"/api/buildings/{bid}").status_code == 204
+        assert client.get(f"/api/buildings/{bid}").status_code == 404
+        assert not (tmp_path / "files" / bid).exists()
