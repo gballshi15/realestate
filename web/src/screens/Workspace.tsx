@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Sidebar } from "../components/Sidebar";
 import { InfoPanel } from "../components/InfoPanel";
-import BuildingScene from "../three/BuildingScene";
+const BuildingScene = lazy(() => import("../three/BuildingScene"));
 import { useWorkspace } from "../store";
 
 function ToolBtn({
@@ -48,6 +48,8 @@ const Icon = ({ d }: { d: string }) => (
 );
 
 function Toolbar() {
+  const camPlan = useWorkspace((s) => s.camera.kind === "plan");
+  const planView = useWorkspace((s) => s.planView);
   const {
     exploded,
     isolate,
@@ -84,6 +86,14 @@ function Toolbar() {
         active={exploded}
       >
         Exploded
+      </ToolBtn>
+      <ToolBtn
+        wide
+        label={selectedId ? "Plan view of the selected floor" : "Plan view"}
+        onClick={planView}
+        active={camPlan}
+      >
+        Plan
       </ToolBtn>
       <ToolBtn
         wide
@@ -158,7 +168,15 @@ export default function Workspace({ buildingId }: { buildingId: string }) {
       <Sidebar />
       <main className="flex-1 min-w-0 flex">
         <div className="relative flex-1 min-w-0">
-          <BuildingScene />
+          <Suspense
+            fallback={
+              <div className="absolute inset-0 flex items-center justify-center text-ink-3">
+                Preparing 3D view…
+              </div>
+            }
+          >
+            <BuildingScene />
+          </Suspense>
           <div className="absolute left-4 top-4 flex flex-col gap-2 max-w-[420px] pointer-events-none">
             {estimatedGeometry && (
               <div className="self-start flex items-center gap-2 h-7 px-3 rounded-full bg-white/95 border border-dashed border-[#bdb7ad] text-[12px] text-ink-2">

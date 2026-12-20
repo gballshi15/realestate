@@ -2,20 +2,37 @@ import * as THREE from "three";
 
 /** Architectural massing for a floor that has no source geometry: slab, glazing band, mullions, spandrel.
  *  Only the outline and height are used, so the drawing never claims more than the analysis found. */
-export function buildReconstructed(outline: [number, number][], height: number, kind: string) {
-  const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+export function buildReconstructed(
+  outline: [number, number][],
+  height: number,
+  kind: string,
+) {
+  const shape = new THREE.Shape(
+    outline.map(([x, z]) => new THREE.Vector2(x, -z)),
+  );
   const slabT = Math.min(0.3, height * 0.1);
   const rot = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
 
-  const slab = new THREE.ExtrudeGeometry(shape, { depth: slabT, bevelEnabled: false });
+  const slab = new THREE.ExtrudeGeometry(shape, {
+    depth: slabT,
+    bevelEnabled: false,
+  });
   slab.applyMatrix4(rot);
 
-  const parts: { geometry: THREE.BufferGeometry; role: "slab" | "glass" | "frame" | "solid" }[] = [{ geometry: slab, role: "slab" }];
+  const parts: {
+    geometry: THREE.BufferGeometry;
+    role: "slab" | "glass" | "frame" | "solid";
+  }[] = [{ geometry: slab, role: "slab" }];
 
   const inset = insetOutline(outline, 0.35);
   const bandH = Math.max(0.5, height - slabT - (kind === "roof" ? 0 : 0.55));
-  const inner = new THREE.Shape(inset.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const band = new THREE.ExtrudeGeometry(inner, { depth: bandH, bevelEnabled: false });
+  const inner = new THREE.Shape(
+    inset.map(([x, z]) => new THREE.Vector2(x, -z)),
+  );
+  const band = new THREE.ExtrudeGeometry(inner, {
+    depth: bandH,
+    bevelEnabled: false,
+  });
   band.applyMatrix4(rot);
   band.translate(0, slabT, 0);
 
@@ -49,9 +66,17 @@ export function buildReconstructed(outline: [number, number][], height: number, 
 }
 
 /** Simple polygon offset: move each vertex inward along the bisector. Good enough for convex-ish outlines. */
-function insetOutline(points: [number, number][], d: number): [number, number][] {
+function insetOutline(
+  points: [number, number][],
+  d: number,
+): [number, number][] {
   const n = points.length;
-  const area = points.reduce((s, [x, z], i) => s + x * points[(i + 1) % n][1] - points[(i + 1) % n][0] * z, 0) / 2;
+  const area =
+    points.reduce(
+      (s, [x, z], i) =>
+        s + x * points[(i + 1) % n][1] - points[(i + 1) % n][0] * z,
+      0,
+    ) / 2;
   const sign = area > 0 ? 1 : -1;
   return points.map(([x, z], i) => {
     const [px, pz] = points[(i - 1 + n) % n];
