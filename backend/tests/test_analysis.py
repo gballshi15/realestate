@@ -146,3 +146,25 @@ def test_api_end_to_end(samples, tmp_path, monkeypatch):
         with client.stream("GET", f"/api/runs/{run_id}/events") as s:
             body = "".join(s.iter_text())
         assert "event: end" in body and "Analysis complete" in body
+
+        # Adding a file later re-analyses the building and keeps the user's edits.
+        r = client.post(f"/api/buildings/{bid}/files",
+                        files=[("files", ("tower.glb", (samples / "tower.glb").read_bytes()))])
+        assert r.status_code == 201, r.text
+        run2 = r.json()["run_id"]
+        for _ in range(200):
+            run = client.get(f"/api/runs/{run2}").json()
+            if run["status"] in ("done", "failed"):
+                break
+            time.sleep(0.1)
+        assert run["status"] == "done", run
+        b = client.get(f"/api/buildings/{bid}").json()
+        assert len(b["files"]) == 3 and len(b["floors"]) == 9
+        kept = next(f for f in b["floors"] if f["level_index"] == f0["level_index"])
+        assert kept["name"] == "Sky Lobby" and kept["category"] == "residential"
+        # The storey still carries its source evidence after the rebuild.
+        assert len({e["source_file_id"] for e in kept["evidence"]}) >= 1
+        # The same file again is refused rather than counted as a second source.
+        r = client.post(f"/api/buildings/{bid}/files",
+                        files=[("files", ("copy.glb", (samples / "tower.glb").read_bytes()))])
+        assert r.status_code == 409 and "Already part" in r.json()["detail"]

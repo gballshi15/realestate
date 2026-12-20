@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 from contextlib import asynccontextmanager
@@ -116,18 +117,42 @@ async def add_files(building_id: str, files: list[UploadFile] = File(...)):
     """Add material to an existing building and re-run fusion. User edits are kept."""
     with SessionLocal() as db:
         b = db.get(Building, building_id) or _404()
+        if len(b.files) + len(files) > MAX_FILES:
+            raise HTTPException(400, f"At most {MAX_FILES} files per building")
+        # The same file uploaded twice would count as two agreeing sources; skip exact repeats.
+        seen = {_sha256(storage.path_for(f.storage_key)): f.filename for f in b.files}
+        added, repeats = 0, []
         for up in files:
-            key = storage.new_key(b.id, up.filename or "file")
             data = await up.read(MAX_FILE_BYTES + 1)
             if len(data) > MAX_FILE_BYTES:
                 raise HTTPException(413, f"{up.filename} is too large")
+            digest = hashlib.sha256(data).hexdigest()
+            if digest in seen:
+                repeats.append(up.filename or "file")
+                continue
+            seen[digest] = up.filename or "file"
+            key = storage.new_key(b.id, up.filename or "file")
             storage.write_bytes(key, data)
             db.add(SourceFile(building_id=b.id, filename=storage.safe_name(up.filename or "file"), storage_key=key, size=len(data)))
+            added += 1
+        if not added:
+            raise HTTPException(409, f"Already part of this building: {', '.join(repeats)}")
         run = AnalysisRun(building_id=b.id)
         db.add(run)
         b.status = "queued"
         db.commit()
         return {"building_id": b.id, "run_id": run.id}
+
+
+def _sha256(path) -> str | None:
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    except OSError:
+        return None
+    return h.hexdigest()
 
 
 def _404():

@@ -40,7 +40,13 @@ export interface Building {
   id: string;
   name: string;
   status: string;
-  summary: { base_source?: string; notes?: string[]; conflicts?: string[]; needs_review?: boolean; vision_configured?: boolean };
+  summary: {
+    base_source?: string;
+    notes?: string[];
+    conflicts?: string[];
+    needs_review?: boolean;
+    vision_configured?: boolean;
+  };
   created_at: string;
   latest_run_id: string | null;
   files: SourceFile[];
@@ -69,23 +75,56 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 export const api = {
-  health: () => fetch("/api/health").then(json<{ vision_configured: boolean; vision_model: string }>),
-  buildings: () => fetch("/api/buildings").then(json<{ id: string; name: string; status: string; floors: number; created_at: string }[]>),
+  health: () =>
+    fetch("/api/health").then(
+      json<{ vision_configured: boolean; vision_model: string }>,
+    ),
+  buildings: () =>
+    fetch("/api/buildings").then(
+      json<
+        {
+          id: string;
+          name: string;
+          status: string;
+          floors: number;
+          created_at: string;
+        }[]
+      >,
+    ),
   building: (id: string) => fetch(`/api/buildings/${id}`).then(json<Building>),
   create: (files: File[], name?: string) => {
     const fd = new FormData();
     files.forEach((f) => fd.append("files", f));
     if (name) fd.append("name", name);
-    return fetch("/api/buildings", { method: "POST", body: fd }).then(json<{ building_id: string; run_id: string }>);
+    return fetch("/api/buildings", { method: "POST", body: fd }).then(
+      json<{ building_id: string; run_id: string }>,
+    );
   },
   addFiles: (id: string, files: File[]) => {
     const fd = new FormData();
     files.forEach((f) => fd.append("files", f));
-    return fetch(`/api/buildings/${id}/files`, { method: "POST", body: fd }).then(json<{ building_id: string; run_id: string }>);
+    return fetch(`/api/buildings/${id}/files`, {
+      method: "POST",
+      body: fd,
+    }).then(json<{ building_id: string; run_id: string }>);
   },
   renameBuilding: (id: string, name: string) =>
-    fetch(`/api/buildings/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }).then(json<Building>),
-  patchFloor: (id: string, body: Partial<Pick<Floor, "name" | "category" | "visible">> & { state?: "confirmed" }) =>
-    fetch(`/api/floors/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(json<Floor>),
-  deleteFloor: (id: string) => fetch(`/api/floors/${id}`, { method: "DELETE" }).then(json<void>),
+    fetch(`/api/buildings/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then(json<Building>),
+  patchFloor: (
+    id: string,
+    body: Partial<Pick<Floor, "name" | "category" | "visible">> & {
+      state?: "confirmed";
+    },
+  ) =>
+    fetch(`/api/floors/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(json<Floor>),
+  deleteFloor: (id: string) =>
+    fetch(`/api/floors/${id}`, { method: "DELETE" }).then(json<void>),
 };

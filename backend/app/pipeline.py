@@ -121,9 +121,6 @@ def _run(r: Run, building_id: str, files: list[tuple[str, str, str]]) -> None:
     images = [k for k in kinds if k[3] == "image"]
     readings: dict[str, vision.VisionReading] = {}
     if images:
-        if not vision.configured():
-            r.info("files", "Images need the AI service, which is not configured (ANTHROPIC_API_KEY is not set).",
-                   {"vision": False})
         for fid, name, path, _, _ in images:
             try:
                 readings[fid] = vision.read_image(path.read_bytes())
