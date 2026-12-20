@@ -33,6 +33,16 @@ Without it the app says so on the upload page and on each affected file. Vision 
 
 ## Run it
 
+The quickest way, on a Mac or Linux machine with Python 3.11+ and Node 20+:
+
+```bash
+./start.sh
+```
+
+It installs everything on the first run, builds the web app and opens http://localhost:8000. To read photos and scanned drawings, put `ANTHROPIC_API_KEY=...` in a file called `.env` next to `start.sh`.
+
+For development, run the two parts separately:
+
 Requirements: Python 3.11+, Node 20+.
 
 ```bash
