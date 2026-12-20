@@ -53,7 +53,7 @@ app.add_middleware(
 def floor_json(f: Floor) -> dict:
     return {
         "id": f.id, "name": f.name, "level_index": f.level_index, "kind": f.kind, "category": f.category,
-        "elevation_m": f.elevation_m, "height_m": f.height_m, "outline": f.outline,
+        "elevation_m": f.elevation_m, "height_m": f.height_m, "outline": f.outline, "rooms": f.rooms or [],
         "geometry_url": f"/api/files/{f.geometry_ref}" if f.geometry_ref else None,
         "geometry_kind": f.geometry_kind, "visible": f.visible, "state": f.state, "confidence": f.confidence,
         "source_label": f.source_label,
@@ -109,6 +109,26 @@ async def create_building(files: list[UploadFile] = File(...), name: str | None 
                         raise HTTPException(413, f"{up.filename} is larger than {MAX_FILE_BYTES // 2**20} MB")
                     out.write(chunk)
             db.add(SourceFile(building_id=b.id, filename=storage.safe_name(up.filename or "file"), storage_key=key, size=size))
+        run = AnalysisRun(building_id=b.id)
+        db.add(run)
+        db.commit()
+        return {"building_id": b.id, "run_id": run.id}
+
+
+@app.post("/api/samples/residence", status_code=201)
+def create_sample_residence():
+    """An example building with one fully laid-out floor (Level 03), analysed like any upload."""
+    from .samples import make_residence
+
+    with SessionLocal() as db:
+        b = Building(name="Harbour Residence")
+        db.add(b)
+        db.flush()
+        key = storage.new_key(b.id, "harbour_residence.ifc")
+        path = storage.path_for(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        make_residence(path)
+        db.add(SourceFile(building_id=b.id, filename="harbour_residence.ifc", storage_key=key, size=path.stat().st_size))
         run = AnalysisRun(building_id=b.id)
         db.add(run)
         db.commit()

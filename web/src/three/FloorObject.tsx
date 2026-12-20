@@ -13,6 +13,8 @@ export interface FloorVisualState {
   selected: boolean;
   hovered: boolean;
   ghost: boolean;
+  showRooms?: boolean;
+  inside?: boolean;
   colorByCategory: boolean;
   offset: number;
 }
@@ -58,9 +60,11 @@ function useStyling(
         if ("emissive" in m) {
           m.emissive.copy(s.selected ? BRASS : s.hovered ? BRASS : BLACK);
           m.emissiveIntensity = s.selected
-            ? s.colorByCategory
-              ? 0.22
-              : 0.42
+            ? s.inside
+              ? 0.06 // looking inside: keep the floor's own materials readable
+              : s.colorByCategory
+                ? 0.22
+                : 0.42
             : s.hovered
               ? 0.16
               : 0;
@@ -73,6 +77,7 @@ function useStyling(
     s.selected,
     s.hovered,
     s.ghost,
+    s.inside,
     s.colorByCategory,
     catColor,
     version,
@@ -253,6 +258,25 @@ export function FloorObject({
           </div>
         </Html>
       )}
+      {s.selected &&
+        s.showRooms &&
+        placed.floor.visible &&
+        placed.floor.rooms?.map((r) => (
+          <Html
+            key={r.name}
+            position={[r.x, placed.y + 1.2, r.z]}
+            center
+            style={{ pointerEvents: "none" }}
+            zIndexRange={[9, 0]}
+          >
+            <div className="whitespace-nowrap text-center leading-tight px-1.5 py-0.5 rounded bg-white/85 border border-line text-[11px]">
+              <div className="font-medium text-ink">{r.name}</div>
+              <div className="text-ink-3 font-mono text-[10px]">
+                {r.area_m2} m²
+              </div>
+            </div>
+          </Html>
+        ))}
       {s.selected && placed.floor.visible && (
         <Html
           position={labelPos}

@@ -233,6 +233,8 @@ export default function Upload() {
               " IFC models, 3D models and PDFs with text are read now. Photos and scanned drawings need the AI service, which is not set up yet: you can enter their floor count yourself."}
           </p>
 
+          <ExampleLink />
+
           {recent.length > 0 && (
             <section className="mt-4">
               <h2 className="text-[11px] uppercase tracking-[.06em] text-ink-3 font-normal m-0 mb-2">
@@ -337,5 +339,45 @@ function RecentRow({
         </button>
       )}
     </li>
+  );
+}
+
+function ExampleLink() {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const open = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api.sample();
+      go(`/run/${r.run_id}`);
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex items-center gap-3 p-4 rounded-xl border border-line bg-white">
+      <div className="flex-1">
+        <div className="font-medium">No files at hand?</div>
+        <div className="text-ink-2 text-[12.5px]">
+          Open an example tower. Level 03 is fully laid out with apartments,
+          rooms and furniture.
+        </div>
+        {err && (
+          <div role="alert" className="text-[#a2442a] text-[12px] mt-1">
+            {err}
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={open}
+        disabled={busy}
+        className="h-9 px-4 rounded-lg border border-line bg-white text-ink font-medium hover:bg-hover disabled:opacity-60 whitespace-nowrap"
+      >
+        {busy ? "Preparing…" : "Open example"}
+      </button>
+    </div>
   );
 }

@@ -23,6 +23,7 @@ class FloorSpec:
     confidence: float
     source_label: str | None
     evidence: list[dict] = field(default_factory=list)
+    rooms: list[dict] | None = None
 
 
 @dataclass
@@ -110,7 +111,7 @@ def fuse(results: list[SourceResult]) -> FusionResult:
         specs.append(FloorSpec(
             name=name, level_index=idx, kind=kind, elevation_m=c.elevation_m, height_m=c.height_m, outline=c.outline,
             geometry_path=c.geometry_path, state=c.state, confidence=round(c.confidence, 3), source_label=c.raw_label,
-            evidence=[_ev(base, c)],
+            evidence=[_ev(base, c)], rooms=c.rooms,
         ))
 
     # Evidence from the other sources.

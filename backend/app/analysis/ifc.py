@@ -99,6 +99,8 @@ def analyse_ifc(path: Path, file_id: str, out_dir: Path, emit: Emit) -> SourceRe
             if not it.next():
                 break
 
+    spaces = _read_spaces(model, settings, cache)
+
     # Centre the model on its plan bounding box; keep heights as authored.
     all_v = [m.vertices for ms in groups.values() for m in ms]
     offset = np.zeros(3)
@@ -153,12 +155,46 @@ def analyse_ifc(path: Path, file_id: str, out_dir: Path, emit: Emit) -> SourceRe
                 detail=f"IfcBuildingStorey “{label}”, elevation {elev_m:+.2f} m, {n_elems} elements",
                 confidence=0.98 if meshes else 0.85,
                 state="detected",
+                rooms=[{**r, "x": float(round(r["x"] - offset[0], 2)), "z": float(round(r["z"] - offset[2], 2))}
+                       for r in spaces.get(s.id(), [])] or None,
             )
         )
     if unassigned:
         res.notes.append(f"{unassigned} elements are not assigned to a storey and are not shown.")
     res.summary = f"{len(storeys)} storeys read from {model.schema}"
     return res
+
+
+def _read_spaces(model, settings, cache: dict) -> dict[int, list[dict]]:
+    """Named rooms (IfcSpace) per storey: label position at the footprint centroid, and floor area."""
+    import ifcopenshell.geom
+
+    out: dict[int, list[dict]] = defaultdict(list)
+    for sp in model.by_type("IfcSpace"):
+        storey = _storey_of(sp, cache)
+        if storey is None or not sp.Representation:
+            continue
+        try:
+            g = ifcopenshell.geom.create_shape(settings, sp).geometry
+        except Exception:  # noqa: BLE001 - a room without usable geometry just gets no label
+            continue
+        v = np.asarray(g.verts, dtype=float).reshape(-1, 3)
+        f = np.asarray(g.faces, dtype=int).reshape(-1, 3)
+        if not len(f):
+            continue
+        a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]
+        n = np.cross(b - a, c - a)
+        down = n[:, 2] < -1e-9 * (np.linalg.norm(n, axis=1) + 1e-12)
+        down &= np.abs(n[:, 2]) > 0.9 * np.linalg.norm(n, axis=1)
+        areas = np.abs(n[down, 2]) / 2
+        if areas.sum() <= 0:
+            continue
+        cen = ((a[down] + b[down] + c[down]) / 3 * areas[:, None]).sum(axis=0) / areas.sum()
+        name = (sp.LongName or sp.Name or "Room").strip()
+        # Same axes as the geometry: IFC (x, y) -> (x, -y) in plan.
+        out[storey.id()].append({"name": name[:60], "x": float(cen[0]), "z": float(-cen[1]),
+                                 "area_m2": round(float(areas.sum()), 1)})
+    return out
 
 
 # Neutral architectural palette for elements the model gives no surface style.
@@ -175,6 +211,11 @@ _PALETTE = {
     "IfcBeam": (238, 236, 231, 255),
     "IfcStair": (225, 221, 213, 255),
     "IfcRailing": (120, 118, 114, 255),
+    "IfcFurnishingElement": (201, 178, 146, 255),
+    "IfcFurniture": (201, 178, 146, 255),
+    "IfcSanitaryTerminal": (250, 250, 248, 255),
+    "IfcTransportElement": (150, 148, 143, 255),
+    "IfcCovering": (214, 205, 190, 255),
 }
 
 

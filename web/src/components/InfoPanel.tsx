@@ -33,7 +33,15 @@ function fmt(m: number | null, signed = false) {
 }
 
 export function InfoPanel({ floor }: { floor: Floor }) {
-  const { updateFloor, removeFloor, step, select, building } = useWorkspace();
+  const {
+    updateFloor,
+    removeFloor,
+    step,
+    select,
+    building,
+    isolate,
+    planView,
+  } = useWorkspace();
   const files = new Map(building?.files.map((f) => [f.id, f.filename]));
   return (
     <aside
@@ -117,6 +125,36 @@ export function InfoPanel({ floor }: { floor: Floor }) {
             </dd>
           </dl>
         </Section>
+
+        {floor.rooms?.length > 0 && (
+          <Section title={`Rooms · ${floor.rooms.length}`}>
+            {!isolate && (
+              <button
+                type="button"
+                onClick={planView}
+                className="mb-2.5 h-8 px-3 rounded-md bg-ink text-white border-0 text-[12.5px] font-medium"
+              >
+                Look inside
+              </button>
+            )}
+            <ul className="m-0 p-0 list-none flex flex-col gap-1 text-[12.5px]">
+              {floor.rooms.map((r) => (
+                <li key={r.name} className="flex justify-between gap-2">
+                  <span className="truncate">{r.name}</span>
+                  <span className="font-mono text-ink-2 shrink-0">
+                    {r.area_m2} m²
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 pt-2 border-t border-line-soft flex justify-between text-[12.5px]">
+              <span className="text-ink-2">Total</span>
+              <span className="font-mono">
+                {floor.rooms.reduce((a, r) => a + r.area_m2, 0).toFixed(1)} m²
+              </span>
+            </div>
+          </Section>
+        )}
 
         <Section title="Detection">
           <div className="flex items-center gap-2">
